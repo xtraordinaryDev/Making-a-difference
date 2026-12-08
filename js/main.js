@@ -7,14 +7,14 @@
    Anything left as an empty string keeps its [placeholder] on the page.
    -------------------------------------------------------------------------- */
 const BUSINESS = {
-  phone: "",        // e.g. "(555) 123-4567"
-  email: "",        // e.g. "hello@yourdomain.com"
+  phone: "(219) 304-3211",
+  email: "ron@makingadifferencemanagement.com",
   area: "",         // e.g. "Chicago, IL & surrounding areas"
   hours: "",        // e.g. "Mon–Sat, 7am – 7pm"
 
   // Optional: a form service URL (e.g. https://formspree.io/f/xxxxxx).
   // If empty, the quote form opens the visitor's email app addressed to `email`.
-  formEndpoint: ""
+  formEndpoint: "https://formsubmit.co/ajax/ron@makingadifferencemanagement.com"
 };
 
 document.documentElement.classList.add("js");
@@ -126,6 +126,20 @@ function setupQuoteForm() {
 
     const data = new FormData(form);
 
+    const openMailApp = () => {
+      const lines = [];
+      form.querySelectorAll("[name]").forEach((input) => {
+        if (!input.value || input.name.startsWith("_")) return;
+        const label = form.querySelector('label[for="' + input.id + '"]');
+        const name = label ? label.textContent.replace("*", "").trim() : input.name;
+        lines.push(name + ": " + input.value);
+      });
+      window.location.href =
+        "mailto:" + BUSINESS.email +
+        "?subject=" + encodeURIComponent("Quote request — " + data.get("name")) +
+        "&body=" + encodeURIComponent(lines.join("\n"));
+    };
+
     if (BUSINESS.formEndpoint) {
       const button = form.querySelector("button[type=submit]");
       button.disabled = true;
@@ -136,10 +150,20 @@ function setupQuoteForm() {
           body: data
         });
         if (!res.ok) throw new Error("Request failed: " + res.status);
+        const result = await res.json().catch(() => ({}));
+        if (result.success === false || result.success === "false") {
+          throw new Error(result.message || "Form service rejected the request");
+        }
         form.reset();
         showStatus("Thank you — your request is in. We will be in touch shortly with your quote.");
       } catch (err) {
-        showStatus("Sorry, something went wrong sending your request. Please call or email us directly.");
+        console.warn("Quote form:", err);
+        if (BUSINESS.email) {
+          openMailApp();
+          showStatus("Our form service is unavailable right now, so we opened your email app with your request ready to send. You can also call " + BUSINESS.phone + ".");
+        } else {
+          showStatus("Sorry, something went wrong sending your request. Please call us at " + BUSINESS.phone + ".");
+        }
       } finally {
         button.disabled = false;
       }
@@ -147,17 +171,7 @@ function setupQuoteForm() {
     }
 
     if (BUSINESS.email) {
-      const lines = [];
-      form.querySelectorAll("[name]").forEach((input) => {
-        if (!input.value) return;
-        const label = form.querySelector('label[for="' + input.id + '"]');
-        const name = label ? label.textContent.replace("*", "").trim() : input.name;
-        lines.push(name + ": " + input.value);
-      });
-      window.location.href =
-        "mailto:" + BUSINESS.email +
-        "?subject=" + encodeURIComponent("Quote request — " + data.get("name")) +
-        "&body=" + encodeURIComponent(lines.join("\n"));
+      openMailApp();
       showStatus("Your email app should now be open with your request ready to send.");
       return;
     }
