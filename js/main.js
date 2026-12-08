@@ -9,8 +9,6 @@
 const BUSINESS = {
   phone: "(219) 304-3211",
   email: "ron@makingadifferencemanagement.com",
-  area: "",         // e.g. "Chicago, IL & surrounding areas"
-  hours: "",        // e.g. "Mon–Sat, 7am – 7pm"
 
   // Quote form delivery (Web3Forms). Get a free access key at https://web3forms.com
   // by entering the email above; the key is emailed to that inbox. Paste it here.
