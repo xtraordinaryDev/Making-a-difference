@@ -12,9 +12,11 @@ const BUSINESS = {
   area: "",         // e.g. "Chicago, IL & surrounding areas"
   hours: "",        // e.g. "Mon–Sat, 7am – 7pm"
 
-  // Optional: a form service URL (e.g. https://formspree.io/f/xxxxxx).
-  // If empty, the quote form opens the visitor's email app addressed to `email`.
-  formEndpoint: "https://formsubmit.co/ajax/ron@makingadifferencemanagement.com"
+  // Quote form delivery (Web3Forms). Get a free access key at https://web3forms.com
+  // by entering the email above; the key is emailed to that inbox. Paste it here.
+  // While the key is empty, the form shows an email link instead of sending.
+  formEndpoint: "https://api.web3forms.com/submit",
+  formAccessKey: ""
 };
 
 document.documentElement.classList.add("js");
@@ -93,8 +95,9 @@ function setupQuoteForm() {
   if (!form) return;
 
   const status = form.querySelector(".form-status");
-  const showStatus = (message) => {
-    status.textContent = message;
+  const showStatus = (message, isHtml) => {
+    if (isHtml) status.innerHTML = message;
+    else status.textContent = message;
     status.classList.add("show");
     status.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
@@ -126,56 +129,57 @@ function setupQuoteForm() {
 
     const data = new FormData(form);
 
-    const openMailApp = () => {
+    const mailtoLink = () => {
       const lines = [];
       form.querySelectorAll("[name]").forEach((input) => {
-        if (!input.value || input.name.startsWith("_")) return;
+        if (!input.value || input.type === "hidden" || input.name === "botcheck") return;
         const label = form.querySelector('label[for="' + input.id + '"]');
         const name = label ? label.textContent.replace("*", "").trim() : input.name;
         lines.push(name + ": " + input.value);
       });
-      window.location.href =
+      return (
         "mailto:" + BUSINESS.email +
         "?subject=" + encodeURIComponent("Quote request — " + data.get("name")) +
-        "&body=" + encodeURIComponent(lines.join("\n"));
+        "&body=" + encodeURIComponent(lines.join("\n"))
+      );
     };
 
-    if (BUSINESS.formEndpoint) {
+    const showFallback = (lead) => {
+      const parts = [lead];
+      if (BUSINESS.email) {
+        parts.push('<a href="' + mailtoLink() + '">Send your request by email</a>');
+      }
+      if (BUSINESS.phone) {
+        parts.push('or call <a href="tel:' + BUSINESS.phone.replace(/[^\d+]/g, "") + '">' + BUSINESS.phone + "</a>");
+      }
+      showStatus(parts.join(" ") + ".", true);
+    };
+
+    if (BUSINESS.formEndpoint && BUSINESS.formAccessKey) {
       const button = form.querySelector("button[type=submit]");
       button.disabled = true;
+      data.append("access_key", BUSINESS.formAccessKey);
       try {
         const res = await fetch(BUSINESS.formEndpoint, {
           method: "POST",
           headers: { Accept: "application/json" },
           body: data
         });
-        if (!res.ok) throw new Error("Request failed: " + res.status);
         const result = await res.json().catch(() => ({}));
-        if (result.success === false || result.success === "false") {
-          throw new Error(result.message || "Form service rejected the request");
+        if (!res.ok || result.success === false || result.success === "false") {
+          throw new Error(result.message || "Request failed: " + res.status);
         }
         form.reset();
         showStatus("Thank you — your request is in. We will be in touch shortly with your quote.");
       } catch (err) {
         console.warn("Quote form:", err);
-        if (BUSINESS.email) {
-          openMailApp();
-          showStatus("Our form service is unavailable right now, so we opened your email app with your request ready to send. You can also call " + BUSINESS.phone + ".");
-        } else {
-          showStatus("Sorry, something went wrong sending your request. Please call us at " + BUSINESS.phone + ".");
-        }
+        showFallback("Sorry, our online form could not send your request right now.");
       } finally {
         button.disabled = false;
       }
       return;
     }
 
-    if (BUSINESS.email) {
-      openMailApp();
-      showStatus("Your email app should now be open with your request ready to send.");
-      return;
-    }
-
-    showStatus("This form is not connected yet. Add an email address or form endpoint in js/main.js.");
+    showFallback("Our online form is being set up.");
   });
 }
