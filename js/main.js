@@ -14,7 +14,7 @@ const BUSINESS = {
   // by entering the email above; the key is emailed to that inbox. Paste it here.
   // While the key is empty, the form shows an email link instead of sending.
   formEndpoint: "https://api.web3forms.com/submit",
-  formAccessKey: ""
+  formAccessKey: "ec2e1520-1382-4aa6-8ef4-9b6818432d19"
 };
 
 document.documentElement.classList.add("js");
